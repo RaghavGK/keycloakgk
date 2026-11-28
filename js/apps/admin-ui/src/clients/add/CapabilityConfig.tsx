@@ -268,6 +268,35 @@ export const CapabilityConfig = ({
               <GridItem lg={8} sm={6}>
                 <Controller
                   name={convertAttributeNameToForm<FormFields>(
+                    "attributes.oauth2.saml2.bearer.grant.enabled",
+                  )}
+                  defaultValue={false}
+                  control={control}
+                  render={({ field }) => (
+                    <InputGroup>
+                      <InputGroupItem>
+                        <Checkbox
+                          data-testid="oauth-saml2-bearer-grant"
+                          label={t("oauthSaml2BearerGrant")}
+                          id="kc-oauth-saml2-bearer-grant"
+                          name="oauth2.saml2.bearer.grant.enabled"
+                          isChecked={field.value.toString() === "true"}
+                          onChange={field.onChange}
+                        />
+                      </InputGroupItem>
+                      <InputGroupItem>
+                        <HelpItem
+                          helpText={t("oauthSaml2BearerGrantHelp")}
+                          fieldLabelId="oauthSaml2BearerGrant"
+                        />
+                      </InputGroupItem>
+                    </InputGroup>
+                  )}
+                />
+              </GridItem>
+              <GridItem lg={8} sm={6}>
+                <Controller
+                  name={convertAttributeNameToForm<FormFields>(
                     "attributes.oidc.ciba.grant.enabled",
                   )}
                   defaultValue={false}

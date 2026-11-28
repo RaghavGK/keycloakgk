@@ -38,7 +38,7 @@ import org.keycloak.sessions.AuthenticationSessionModel;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
-import org.apache.commons.lang3.StringUtils;
+import org.keycloak.utils.StringUtil;
 
 import org.keycloak.authentication.AuthenticationProcessor;
 import org.keycloak.models.KeycloakContext;
@@ -222,7 +222,7 @@ public class CookieAuthenticator implements Authenticator {
    private boolean isOnlyLoginHintPresent (MultivaluedMap<String, String> queryParameters) {
 
     return queryParameters != null && queryParameters.containsKey (LOGIN_HINT)
-        && StringUtils.isNotBlank (queryParameters.getFirst (LOGIN_HINT))
+        && StringUtil.isNotBlank (queryParameters.getFirst (LOGIN_HINT))
         && (!queryParameters.containsKey (PROMPT) || (queryParameters.containsKey (PROMPT)
             && "none".equals (queryParameters.getFirst (PROMPT))));
   }
@@ -235,7 +235,7 @@ public class CookieAuthenticator implements Authenticator {
     String userId = context.getUser ().getId ();
     String clientId = authSession.getClient ().getId ();
     //get the consent from separate consent store
-    boolean isConsentSaved = null != session.users().getConsentByClient(null, userId, clientId);
+    boolean isConsentSaved = null != session.users().getConsentByClient(session.getContext().getRealm(), userId, clientId);
     if (!isConsentSaved) {
       // save_consent is false. Let's delete all the granted consents and
       // allow KC to re-perform adding consent to clients .
@@ -243,7 +243,7 @@ public class CookieAuthenticator implements Authenticator {
 
       String promptParam = context.getAuthenticationSession ().getClientNote (PROMPT_PARAM);
       // Let's add prompt=consent forcefully since the consent is not saved.
-      promptParam = StringUtils.isBlank (promptParam) ? PROMPT_VALUE_CONSENT
+      promptParam = StringUtil.isBlank (promptParam) ? PROMPT_VALUE_CONSENT
           : promptParam + " " + PROMPT_VALUE_CONSENT;
       context.getAuthenticationSession ().setClientNote (PROMPT_PARAM, promptParam);
     }
@@ -254,7 +254,9 @@ public class CookieAuthenticator implements Authenticator {
 
   KeycloakContext keycloakContext = keycloakSession.getContext ();
   URI absolutePath = keycloakContext.getUri ().getAbsolutePath ();
-  String host = StringUtils.substringBefore (absolutePath.toString (), "/realms");
+  String absolutePathString = absolutePath.toString ();
+    int realmsIndex = absolutePathString.indexOf ("/realms");
+    String host = realmsIndex < 0 ? absolutePathString : absolutePathString.substring (0, realmsIndex);
   String realmName = keycloakContext.getRealm ().getName ();
   String url = host + "/realms/" + realmName + "/login-actions/restart";
 

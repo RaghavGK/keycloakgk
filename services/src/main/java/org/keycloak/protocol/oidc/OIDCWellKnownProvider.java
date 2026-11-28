@@ -105,7 +105,7 @@ public class OIDCWellKnownProvider implements WellKnownProvider {
     public OIDCWellKnownProvider(KeycloakSession session, Map<String, Object> openidConfigOverride, boolean includeClientScopes) {
         DEFAULT_GRANT_TYPES_SUPPORTED = Stream.of(OAuth2Constants.AUTHORIZATION_CODE,
                 OAuth2Constants.IMPLICIT, OAuth2Constants.REFRESH_TOKEN, OAuth2Constants.PASSWORD, OAuth2Constants.CLIENT_CREDENTIALS,
-                OAuth2Constants.CIBA_GRANT_TYPE).collect(Collectors.toList());
+                OAuth2Constants.CIBA_GRANT_TYPE, OAuth2Constants.SAML2_BEARER_GRANT_TYPE).collect(Collectors.toList());
         if (Profile.isFeatureEnabled(Profile.Feature.TOKEN_EXCHANGE)) {
             DEFAULT_GRANT_TYPES_SUPPORTED.add(OAuth2Constants.TOKEN_EXCHANGE_GRANT_TYPE);
         }
