@@ -230,6 +230,15 @@ public class OIDCAdvancedConfigWrapper extends AbstractClientConfigWrapper {
         setAttribute(OIDCConfigAttributes.USE_REFRESH_TOKEN_FOR_CLIENT_CREDENTIALS_GRANT, val);
     }
 
+    public boolean isSaml2BearerGrantEnabled() {
+        String val = getAttribute(OIDCConfigAttributes.SAML2_BEARER_GRANT_ENABLED, "false");
+        return Boolean.parseBoolean(val);
+    }
+
+    public void setSaml2BearerGrantEnabled(boolean enable) {
+        setAttribute(OIDCConfigAttributes.SAML2_BEARER_GRANT_ENABLED, String.valueOf(enable));
+    }
+
     public String getTlsClientAuthSubjectDn() {
         return getAttribute(X509ClientAuthenticator.ATTR_SUBJECT_DN);
      }
