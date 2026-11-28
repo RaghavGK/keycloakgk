@@ -193,16 +193,17 @@ public class Saml2BearerGrantType extends OAuth2GrantTypeBase {
         AuthenticationSessionModel authSession = rootAuthSession.createAuthenticationSession(client);
 
         authSession.setAuthenticatedUser(user);
+        authSession.setProtocol(OIDCLoginProtocol.LOGIN_PROTOCOL);
+        authSession.setAction(AuthenticatedClientSessionModel.Action.AUTHENTICATE.name());
+        authSession.setClientNote(OIDCLoginProtocol.ISSUER, realmIssuer);
+        authSession.setClientNote(OIDCLoginProtocol.SCOPE_PARAM, scope);
+        session.getContext().setAuthenticationSession(authSession);
+
         AuthenticationManager.evaluateRequiredActionTriggers(session, authSession, request, event, realm, user);
         if (user.getRequiredActionsStream().findAny().isPresent() || !authSession.getRequiredActions().isEmpty()) {
             new AuthenticationSessionManager(session).removeAuthenticationSession(realm, authSession, false);
             throw error(Errors.RESOLVE_REQUIRED_ACTIONS, OAuthErrorException.INVALID_GRANT, "Account is not fully set up");
         }
-
-        authSession.setProtocol(OIDCLoginProtocol.LOGIN_PROTOCOL);
-        authSession.setAction(AuthenticatedClientSessionModel.Action.AUTHENTICATE.name());
-        authSession.setClientNote(OIDCLoginProtocol.ISSUER, realmIssuer);
-        authSession.setClientNote(OIDCLoginProtocol.SCOPE_PARAM, scope);
 
         UserSessionModel userSession = new UserSessionManager(session).createUserSession(rootAuthSession.getId(), realm, user, user.getUsername(),
                 clientConnection.getRemoteAddr(), AUTH_METHOD, false, null, idpConfig.getAlias() + "." + principal,
