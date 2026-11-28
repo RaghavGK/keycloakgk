@@ -37,6 +37,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.spec.KeySpec;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -1343,7 +1344,8 @@ public class JpaRealmProvider implements RealmProvider, ClientProvider, ClientSc
     // Based on whether we supply our own keys and how we manage it - can decide on this.
     static String passcode = null;
     static String salt = "salt";
-    final KeycloakSession session;
+    // Deterministic on purpose: validateSecret compares the encrypted forms.
+    private static final String TRANSFORMATION = "AES/ECB/PKCS5Padding";
 
     static {
 

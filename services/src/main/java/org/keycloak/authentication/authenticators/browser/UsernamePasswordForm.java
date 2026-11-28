@@ -33,7 +33,7 @@ import jakarta.ws.rs.core.Response;
 
 import static org.keycloak.protocol.oidc.OIDCLoginProtocol.PROMPT_PARAM;
 import static org.keycloak.protocol.oidc.OIDCLoginProtocol.PROMPT_VALUE_CONSENT;
-import org.apache.commons.lang3.StringUtils;
+import org.keycloak.utils.StringUtil;
 
 /**
  * @author <a href="mailto:bill@burkecentral.com">Bill Burke</a>
@@ -62,7 +62,7 @@ public class UsernamePasswordForm extends AbstractUsernameFormAuthenticator impl
     AuthenticationSessionModel authenticationSession = context.getAuthenticationSession ();
     String clientId = authenticationSession.getClient ().getId ();
     // get it from custome consent store
-    boolean isConsentSaved = null!=session.users().getConsentByClient(null, userId, clientId);
+    boolean isConsentSaved = null!=session.users().getConsentByClient(session.getContext().getRealm(), userId, clientId);
 
     if (!isConsentSaved) {
       // save_consent is false. Let's delete all the granted consents and
@@ -71,7 +71,7 @@ public class UsernamePasswordForm extends AbstractUsernameFormAuthenticator impl
 
       String promptParam = authenticationSession.getClientNote (PROMPT_PARAM);
       // Let's add prompt=consent forcefully since the consent is not saved.
-      promptParam = StringUtils.isBlank (promptParam)
+      promptParam = StringUtil.isBlank (promptParam)
         ? PROMPT_VALUE_CONSENT
         : promptParam + " " + PROMPT_VALUE_CONSENT;
       authenticationSession.setClientNote (PROMPT_PARAM, promptParam);

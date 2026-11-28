@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
-import org.apache.commons.lang3.StringUtils;
+import org.keycloak.utils.StringUtil;
 import org.keycloak.authentication.AuthenticationProcessor;
 import org.keycloak.models.KeycloakContext;
 import org.keycloak.models.KeycloakSession;
@@ -440,7 +440,9 @@ public class ConditionalOtpFormAuthenticator extends OTPFormAuthenticator {
 
     KeycloakContext keycloakContext = keycloakSession.getContext ();
     URI absolutePath = keycloakContext.getUri ().getAbsolutePath ();
-    String host = StringUtils.substringBefore (absolutePath.toString (), "/realms");
+    String absolutePathString = absolutePath.toString ();
+    int realmsIndex = absolutePathString.indexOf ("/realms");
+    String host = realmsIndex < 0 ? absolutePathString : absolutePathString.substring (0, realmsIndex);
     String realmName = keycloakContext.getRealm ().getName ();
     String url = host + "/realms/" + realmName + "/login-actions/restart";
 
