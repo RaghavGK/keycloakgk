@@ -48,6 +48,7 @@ public class Saml2BearerAssertionValidatorTest {
 
     private static final String ISSUER = "https://idp.example.org/saml";
     private static final String TOKEN_ENDPOINT = "https://kc.example.org/realms/test/protocol/openid-connect/token";
+    private static final String BACKEND_TOKEN_ENDPOINT = "https://kc.internal:8443/realms/test/protocol/openid-connect/token";
     private static final String REALM_ISSUER = "https://kc.example.org/realms/test";
 
     private static KeyPair idpKeys;
@@ -86,6 +87,12 @@ public class Saml2BearerAssertionValidatorTest {
     @Test
     public void validAssertionWithExpiryOnlyInConditions() throws Exception {
         ParsedAssertion parsed = Saml2BearerAssertionValidator.parse(sign(new AssertionBuilder().withoutConfirmationData().build(), idpKeys));
+        assertNotNull(validator().validate(parsed));
+    }
+
+    @Test
+    public void assertionAddressedToBackendTokenEndpoint() throws Exception {
+        ParsedAssertion parsed = Saml2BearerAssertionValidator.parse(encode(new AssertionBuilder().audience(BACKEND_TOKEN_ENDPOINT).recipient(BACKEND_TOKEN_ENDPOINT).build()));
         assertNotNull(validator().validate(parsed));
     }
 
@@ -148,7 +155,7 @@ public class Saml2BearerAssertionValidatorTest {
     }
 
     private static Saml2BearerAssertionValidator validator() {
-        return new Saml2BearerAssertionValidator(URI.create(TOKEN_ENDPOINT), Set.of(URI.create(REALM_ISSUER)), 0,
+        return new Saml2BearerAssertionValidator(Set.of(URI.create(TOKEN_ENDPOINT), URI.create(BACKEND_TOKEN_ENDPOINT)), Set.of(URI.create(REALM_ISSUER)), 0,
                 DestinationValidator.forProtocolMap(null));
     }
 

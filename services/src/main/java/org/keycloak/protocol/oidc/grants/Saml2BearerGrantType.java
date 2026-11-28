@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.xml.datatype.XMLGregorianCalendar;
 
@@ -74,6 +76,7 @@ import org.keycloak.services.managers.BruteForceProtector;
 import org.keycloak.services.managers.UserSessionManager;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.keycloak.sessions.RootAuthenticationSessionModel;
+import org.keycloak.urls.UrlType;
 import org.keycloak.utils.StringUtil;
 
 import static org.keycloak.authentication.authenticators.util.AuthenticatorUtils.getDisabledByBruteForceEventError;
@@ -139,9 +142,11 @@ public class Saml2BearerGrantType extends OAuth2GrantTypeBase {
         SAMLIdentityProviderConfig idpConfig = findIdentityProvider(issuer);
         event.detail(Details.IDENTITY_PROVIDER, idpConfig.getAlias());
 
-        String tokenEndpoint = OIDCLoginProtocolService.tokenUrl(session.getContext().getUri().getBaseUriBuilder()).build(realm.getName()).toString();
+        Set<URI> tokenEndpoints = Stream.of(UrlType.FRONTEND, UrlType.BACKEND)
+                .map(urlType -> OIDCLoginProtocolService.tokenUrl(session.getContext().getUri(urlType).getBaseUriBuilder()).build(realm.getName()))
+                .collect(Collectors.toSet());
         String realmIssuer = Urls.realmIssuer(session.getContext().getUri().getBaseUri(), realm.getName());
-        Saml2BearerAssertionValidator validator = new Saml2BearerAssertionValidator(URI.create(tokenEndpoint),
+        Saml2BearerAssertionValidator validator = new Saml2BearerAssertionValidator(tokenEndpoints,
                 Set.of(URI.create(realmIssuer)), 1000 * idpConfig.getAllowedClockSkew(), destinationValidator);
 
         XMLGregorianCalendar expiration;
@@ -182,16 +187,18 @@ public class Saml2BearerGrantType extends OAuth2GrantTypeBase {
             throw error(bruteForceError, OAuthErrorException.INVALID_GRANT, "User temporarily disabled");
         }
 
-        if (user.getRequiredActionsStream().findAny().isPresent()) {
-            throw error(Errors.RESOLVE_REQUIRED_ACTIONS, OAuthErrorException.INVALID_GRANT, "Account is not fully set up");
-        }
-
         String scope = getRequestedScopes();
 
         RootAuthenticationSessionModel rootAuthSession = new AuthenticationSessionManager(session).createAuthenticationSession(realm, false);
         AuthenticationSessionModel authSession = rootAuthSession.createAuthenticationSession(client);
 
         authSession.setAuthenticatedUser(user);
+        AuthenticationManager.evaluateRequiredActionTriggers(session, authSession, request, event, realm, user);
+        if (user.getRequiredActionsStream().findAny().isPresent() || !authSession.getRequiredActions().isEmpty()) {
+            new AuthenticationSessionManager(session).removeAuthenticationSession(realm, authSession, false);
+            throw error(Errors.RESOLVE_REQUIRED_ACTIONS, OAuthErrorException.INVALID_GRANT, "Account is not fully set up");
+        }
+
         authSession.setProtocol(OIDCLoginProtocol.LOGIN_PROTOCOL);
         authSession.setAction(AuthenticatedClientSessionModel.Action.AUTHENTICATE.name());
         authSession.setClientNote(OIDCLoginProtocol.ISSUER, realmIssuer);
@@ -222,6 +229,7 @@ public class Saml2BearerGrantType extends OAuth2GrantTypeBase {
         List<IdentityProviderModel> candidates = session.identityProviders()
                 .getAllStream(Map.of(SAMLIdentityProviderConfig.IDP_ENTITY_ID, issuer), null, null)
                 .filter(IdentityProviderModel::isEnabled)
+                .filter(idp -> !idp.isLinkOnly())
                 .filter(idp -> SAMLIdentityProviderFactory.PROVIDER_ID.equals(idp.getProviderId()))
                 .filter(idp -> issuer.equals(idp.getConfig().get(SAMLIdentityProviderConfig.IDP_ENTITY_ID)))
                 .toList();
@@ -260,7 +268,8 @@ public class Saml2BearerGrantType extends OAuth2GrantTypeBase {
     }
 
     private void preventReplay(AssertionType assertion, String issuer, XMLGregorianCalendar expiration, SAMLIdentityProviderConfig idpConfig) {
-        long expiresAtSeconds = expiration.toGregorianCalendar().getTimeInMillis() / 1000 + idpConfig.getAllowedClockSkew();
+        long expiresAtMillis = expiration.toGregorianCalendar().getTimeInMillis();
+        long expiresAtSeconds = (expiresAtMillis + 999) / 1000 + idpConfig.getAllowedClockSkew();
         long lifespan = Math.max(1, expiresAtSeconds - Time.currentTime());
 
         SingleUseObjectProvider singleUseStore = session.singleUseObjects();

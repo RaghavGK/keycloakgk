@@ -81,14 +81,14 @@ public class Saml2BearerAssertionValidator {
     }
 
     private final Set<URI> allowedAudiences = new LinkedHashSet<>();
-    private final URI tokenEndpoint;
+    private final Set<URI> tokenEndpoints;
     private final int clockSkewInMillis;
     private final DestinationValidator destinationValidator;
 
-    public Saml2BearerAssertionValidator(URI tokenEndpoint, Set<URI> allowedAudiences, int clockSkewInMillis, DestinationValidator destinationValidator) {
-        this.tokenEndpoint = tokenEndpoint;
+    public Saml2BearerAssertionValidator(Set<URI> tokenEndpoints, Set<URI> allowedAudiences, int clockSkewInMillis, DestinationValidator destinationValidator) {
+        this.tokenEndpoints = Set.copyOf(tokenEndpoints);
         this.allowedAudiences.addAll(allowedAudiences);
-        this.allowedAudiences.add(tokenEndpoint);
+        this.allowedAudiences.addAll(tokenEndpoints);
         this.clockSkewInMillis = clockSkewInMillis;
         this.destinationValidator = destinationValidator;
     }
@@ -222,6 +222,8 @@ public class Saml2BearerAssertionValidator {
     private XMLGregorianCalendar validateBearerSubjectConfirmation(SubjectType subject, boolean conditionsHaveExpiry) throws InvalidAssertionException {
         XMLGregorianCalendar now = XMLTimeUtil.getIssueInstant();
         boolean bearerFound = false;
+        boolean boundByConditionsOnly = false;
+        XMLGregorianCalendar latestNotOnOrAfter = null;
 
         for (SubjectConfirmationType confirmation : subject.getConfirmation()) {
             if (!BEARER_CONFIRMATION_METHOD.equals(confirmation.getMethod())) {
@@ -231,9 +233,7 @@ public class Saml2BearerAssertionValidator {
 
             SubjectConfirmationDataType data = confirmation.getSubjectConfirmationData();
             if (data == null) {
-                if (conditionsHaveExpiry) {
-                    return null;
-                }
+                boundByConditionsOnly |= conditionsHaveExpiry;
                 continue;
             }
 
@@ -241,14 +241,23 @@ public class Saml2BearerAssertionValidator {
             if (notOnOrAfter == null || data.getRecipient() == null) {
                 continue;
             }
-            if (!destinationValidator.validate(tokenEndpoint, data.getRecipient())) {
+            if (tokenEndpoints.stream().noneMatch(endpoint -> destinationValidator.validate(endpoint, data.getRecipient()))) {
                 continue;
             }
 
             XMLGregorianCalendar notBefore = data.getNotBefore();
             if (XMLTimeUtil.isValid(now, XMLTimeUtil.subtract(notBefore, clockSkewInMillis), XMLTimeUtil.add(notOnOrAfter, clockSkewInMillis))) {
-                return notOnOrAfter;
+                if (latestNotOnOrAfter == null || notOnOrAfter.compare(latestNotOnOrAfter) > 0) {
+                    latestNotOnOrAfter = notOnOrAfter;
+                }
             }
+        }
+
+        if (boundByConditionsOnly) {
+            return null;
+        }
+        if (latestNotOnOrAfter != null) {
+            return latestNotOnOrAfter;
         }
 
         throw new InvalidAssertionException(bearerFound
